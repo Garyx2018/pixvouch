@@ -49,6 +49,9 @@ class ApprovalServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ProjectCacheService projectCacheService;
+
     @InjectMocks
     private ApprovalService approvalService;
 

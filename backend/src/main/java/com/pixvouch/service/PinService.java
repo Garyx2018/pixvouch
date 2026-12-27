@@ -28,15 +28,18 @@ public class PinService {
     private final DesignReviewRepository designReviewRepository;
     private final FeedbackPinRepository feedbackPinRepository;
     private final UserRepository userRepository;
+    private final ProjectCacheService projectCacheService;
 
     public PinService(
             DesignReviewRepository designReviewRepository,
             FeedbackPinRepository feedbackPinRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            ProjectCacheService projectCacheService
     ) {
         this.designReviewRepository = designReviewRepository;
         this.feedbackPinRepository = feedbackPinRepository;
         this.userRepository = userRepository;
+        this.projectCacheService = projectCacheService;
     }
 
     @Transactional
@@ -68,6 +71,7 @@ public class PinService {
             designReviewRepository.save(review);
         }
 
+        projectCacheService.evictProjectReviews(review.getProject().getId());
         return FeedbackPinResponse.from(savedPin);
     }
 
@@ -90,6 +94,7 @@ public class PinService {
             pin.setStatus(PinStatus.RESOLVED);
             pin.setResolvedAt(Instant.now());
             pin = feedbackPinRepository.save(pin);
+            projectCacheService.evictProjectReviews(pin.getReview().getProject().getId());
         }
 
         return FeedbackPinResponse.from(pin);

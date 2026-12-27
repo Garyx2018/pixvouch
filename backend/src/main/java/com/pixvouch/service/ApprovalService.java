@@ -26,17 +26,20 @@ public class ApprovalService {
     private final FeedbackPinRepository feedbackPinRepository;
     private final ApprovalRepository approvalRepository;
     private final UserRepository userRepository;
+    private final ProjectCacheService projectCacheService;
 
     public ApprovalService(
             DesignReviewRepository designReviewRepository,
             FeedbackPinRepository feedbackPinRepository,
             ApprovalRepository approvalRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            ProjectCacheService projectCacheService
     ) {
         this.designReviewRepository = designReviewRepository;
         this.feedbackPinRepository = feedbackPinRepository;
         this.approvalRepository = approvalRepository;
         this.userRepository = userRepository;
+        this.projectCacheService = projectCacheService;
     }
 
     @Transactional
@@ -74,6 +77,7 @@ public class ApprovalService {
 
         review.setStatus(ReviewStatus.APPROVED);
         designReviewRepository.save(review);
+        projectCacheService.evictProjectReviews(review.getProject().getId());
 
         return ApprovalResponse.from(savedApproval);
     }

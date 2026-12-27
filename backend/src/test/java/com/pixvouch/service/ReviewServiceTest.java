@@ -1,8 +1,9 @@
 package com.pixvouch.service;
 
+import com.pixvouch.dto.ApprovalResponse;
 import com.pixvouch.dto.ReviewDetailResponse;
+import com.pixvouch.dto.ReviewImageUrls;
 import com.pixvouch.dto.ReviewSummaryResponse;
-import com.pixvouch.entity.Approval;
 import com.pixvouch.entity.DesignReview;
 import com.pixvouch.entity.FeedbackPin;
 import com.pixvouch.entity.PinStatus;
@@ -61,6 +62,9 @@ class ReviewServiceTest {
 
     @Mock
     private PixelDiffService pixelDiffService;
+
+    @Mock
+    private ProjectCacheService projectCacheService;
 
     @InjectMocks
     private ReviewService reviewService;
@@ -188,17 +192,17 @@ class ReviewServiceTest {
     }
 
     @Test
-    void listProjectReviews_asAssignedClient_returnsOpenPinCountAndApprovalSummary() {
-        DesignReview review = buildReview(100L, project, "Landing", 1, ReviewStatus.APPROVED);
-        Approval approval = new Approval(review, assignedClient, "Looks pixel perfect");
-        approval.setId(50L);
-        approval.setApprovedAt(Instant.parse("2026-12-27T08:00:00Z"));
+    void listProjectReviews_asAssignedClient_returnsCachedOpenPinCountAndApprovalSummary() {
+        ApprovalResponse approval = new ApprovalResponse(
+                50L, 100L, 4L, "Client One", "Looks pixel perfect", Instant.parse("2026-12-27T08:00:00Z")
+        );
+        ReviewSummaryResponse cachedSummary = new ReviewSummaryResponse(
+                100L, 10L, "Landing", 1, new BigDecimal("95.00"), ReviewStatus.APPROVED,
+                ReviewImageUrls.forReview(100L, true), 2L, approval, Instant.parse("2026-12-27T07:05:00Z")
+        );
 
         when(projectRepository.findWithUsersById(10L)).thenReturn(Optional.of(project));
-        when(designReviewRepository.findByProjectIdOrderByCreatedAtDescIdDesc(10L)).thenReturn(List.of(review));
-        when(feedbackPinRepository.countByReviewIdInAndStatus(List.of(100L), PinStatus.OPEN))
-                .thenReturn(List.<Object[]>of(new Object[]{100L, 2L}));
-        when(approvalRepository.findWithUserByReviewIdIn(List.of(100L))).thenReturn(List.of(approval));
+        when(projectCacheService.getProjectReviewSummaries(10L)).thenReturn(List.of(cachedSummary));
 
         List<ReviewSummaryResponse> results = reviewService.listProjectReviews(10L, assignedClientPrincipal);
 

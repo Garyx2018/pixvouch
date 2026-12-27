@@ -45,6 +45,9 @@ class PinServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private ProjectCacheService projectCacheService;
+
     @InjectMocks
     private PinService pinService;
 

@@ -21,12 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 public class ReviewService {
@@ -39,6 +35,7 @@ public class ReviewService {
     private final ApprovalRepository approvalRepository;
     private final FileStorageService fileStorageService;
     private final PixelDiffService pixelDiffService;
+    private final ProjectCacheService projectCacheService;
 
     public ReviewService(
             ProjectRepository projectRepository,
@@ -46,7 +43,8 @@ public class ReviewService {
             FeedbackPinRepository feedbackPinRepository,
             ApprovalRepository approvalRepository,
             FileStorageService fileStorageService,
-            PixelDiffService pixelDiffService
+            PixelDiffService pixelDiffService,
+            ProjectCacheService projectCacheService
     ) {
         this.projectRepository = projectRepository;
         this.designReviewRepository = designReviewRepository;
@@ -54,6 +52,7 @@ public class ReviewService {
         this.approvalRepository = approvalRepository;
         this.fileStorageService = fileStorageService;
         this.pixelDiffService = pixelDiffService;
+        this.projectCacheService = projectCacheService;
     }
 
     @Transactional
@@ -109,6 +108,7 @@ public class ReviewService {
                     diffResult.matchScore()
             );
             DesignReview savedReview = designReviewRepository.save(review);
+            projectCacheService.evictProjectReviews(projectId);
             return ReviewSummaryResponse.from(savedReview, 0L, null);
         } catch (RuntimeException ex) {
             fileStorageService.deleteQuietly(designPath);
@@ -129,32 +129,7 @@ public class ReviewService {
                 "You do not have permission to view reviews for this project"
         );
 
-        List<DesignReview> reviews = designReviewRepository.findByProjectIdOrderByCreatedAtDescIdDesc(projectId);
-        if (reviews.isEmpty()) {
-            return List.of();
-        }
-
-        List<Long> reviewIds = reviews.stream().map(DesignReview::getId).toList();
-
-        Map<Long, Long> openPinCounts = new HashMap<>();
-        for (Object[] row : feedbackPinRepository.countByReviewIdInAndStatus(reviewIds, PinStatus.OPEN)) {
-            Long id = (Long) row[0];
-            Long count = (Long) row[1];
-            openPinCounts.put(id, count);
-        }
-
-        Map<Long, ApprovalResponse> approvalsByReviewId = approvalRepository.findWithUserByReviewIdIn(reviewIds)
-                .stream()
-                .map(ApprovalResponse::from)
-                .collect(Collectors.toMap(ApprovalResponse::reviewId, Function.identity()));
-
-        return reviews.stream()
-                .map(review -> ReviewSummaryResponse.from(
-                        review,
-                        openPinCounts.getOrDefault(review.getId(), 0L),
-                        approvalsByReviewId.get(review.getId())
-                ))
-                .toList();
+        return projectCacheService.getProjectReviewSummaries(projectId);
     }
 
     @Transactional(readOnly = true)

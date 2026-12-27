@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,12 @@ public interface DesignReviewRepository extends JpaRepository<DesignReview, Long
 
     @EntityGraph(attributePaths = {"project"})
     List<DesignReview> findByProjectIdOrderByCreatedAtDescIdDesc(Long projectId);
+
+    List<DesignReview> findByProjectIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(
+            Long projectId,
+            Instant startInclusive,
+            Instant endExclusive
+    );
 
     @Query("""
             SELECT COALESCE(MAX(r.versionNumber), 0)

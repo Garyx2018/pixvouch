@@ -32,13 +32,18 @@ public class FileStorageService {
     public static final long MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L;
 
     private static final Logger log = LoggerFactory.getLogger(FileStorageService.class);
+    private static final String REPORTS_SUBDIR = "reports";
 
     private final Path rootLocation;
+    private final Path reportsLocation;
 
     public record ValidatedImage(byte[] bytes, BufferedImage image, String extension) {
     }
 
     public record LoadedImage(Resource resource, MediaType mediaType) {
+    }
+
+    public record LoadedPdf(Resource resource, MediaType mediaType) {
     }
 
     @Autowired
@@ -48,6 +53,7 @@ public class FileStorageService {
 
     public FileStorageService(Path rootLocation) {
         this.rootLocation = rootLocation.toAbsolutePath().normalize();
+        this.reportsLocation = this.rootLocation.resolve(REPORTS_SUBDIR).normalize();
         ensureStorageDirectoryExists();
     }
 
@@ -102,6 +108,33 @@ public class FileStorageService {
             throw new IllegalArgumentException("Diff PNG bytes must not be empty");
         }
         return storeBytes(pngBytes, ".png");
+    }
+
+    public String storeReportPdf(byte[] pdfBytes) {
+        if (pdfBytes == null || pdfBytes.length == 0) {
+            throw new IllegalArgumentException("Report PDF bytes must not be empty");
+        }
+        ensureStorageDirectoryExists();
+
+        String relativePath = REPORTS_SUBDIR + "/" + UUID.randomUUID() + ".pdf";
+        Path target = resolveSafeReportPath(relativePath);
+        try {
+            Files.write(target, pdfBytes);
+            return relativePath;
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Failed to store report PDF file", ex);
+        }
+    }
+
+    public LoadedPdf loadReportPdf(String storedPdfPath) {
+        if (storedPdfPath == null || storedPdfPath.isBlank()) {
+            throw new ResourceNotFoundException("Report PDF not found");
+        }
+        Path resolved = resolveSafeReportPath(storedPdfPath);
+        if (!Files.exists(resolved) || !Files.isRegularFile(resolved)) {
+            throw new ResourceNotFoundException("Report PDF file not found");
+        }
+        return new LoadedPdf(new FileSystemResource(resolved), MediaType.APPLICATION_PDF);
     }
 
     public LoadedImage loadImage(String storedFilename) {
@@ -183,6 +216,14 @@ public class FileStorageService {
         return resolved;
     }
 
+    private Path resolveSafeReportPath(String storedPdfPath) {
+        Path resolved = rootLocation.resolve(storedPdfPath).normalize();
+        if (!resolved.startsWith(reportsLocation) || resolved.equals(reportsLocation)) {
+            throw new BadRequestException("Invalid report PDF path");
+        }
+        return resolved;
+    }
+
     private MediaType resolveMediaType(Path path) {
         String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
         if (name.endsWith(".png")) {
@@ -197,6 +238,7 @@ public class FileStorageService {
     private void ensureStorageDirectoryExists() {
         try {
             Files.createDirectories(rootLocation);
+            Files.createDirectories(reportsLocation);
         } catch (IOException ex) {
             throw new UncheckedIOException("Could not initialize upload directory: " + rootLocation, ex);
         }

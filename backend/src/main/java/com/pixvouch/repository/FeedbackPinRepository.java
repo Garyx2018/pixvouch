@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -32,5 +33,20 @@ public interface FeedbackPinRepository extends JpaRepository<FeedbackPin, Long> 
     List<Object[]> countByReviewIdInAndStatus(
             @Param("reviewIds") Collection<Long> reviewIds,
             @Param("status") PinStatus status
+    );
+
+    @Query("""
+            SELECT p
+            FROM FeedbackPin p
+            JOIN FETCH p.review r
+            WHERE r.project.id = :projectId
+              AND p.createdAt >= :startInclusive
+              AND p.createdAt < :endExclusive
+            ORDER BY p.createdAt ASC, p.id ASC
+            """)
+    List<FeedbackPin> findByProjectIdAndCreatedAtWindow(
+            @Param("projectId") Long projectId,
+            @Param("startInclusive") Instant startInclusive,
+            @Param("endExclusive") Instant endExclusive
     );
 }
