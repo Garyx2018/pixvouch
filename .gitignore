@@ -21,6 +21,10 @@ out/
 *.pem
 *.key
 
+# Local uploads
+uploads/
+backend/uploads/
+
 # OS
 .DS_Store
 Thumbs.db

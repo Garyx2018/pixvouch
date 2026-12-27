@@ -18,7 +18,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("PixVouch API")
                         .version("v1")
-                        .description("Design-to-build visual QA & client sign-off REST API (Milestone 1: Auth & Projects)"))
+                        .description("Design-to-build visual QA & client sign-off REST API (Auth, Projects, Design Reviews, Pixel-Diff, Feedback Pins & Approvals)"))
                 .components(new Components()
                         .addSecuritySchemes(BEARER_AUTH_SCHEME, new SecurityScheme()
                                 .name(BEARER_AUTH_SCHEME)
