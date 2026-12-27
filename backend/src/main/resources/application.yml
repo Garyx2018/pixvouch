@@ -1,0 +1,37 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: pixvouch-backend
+
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/pixvouch?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USERNAME:pixvouch}
+    password: ${DB_PASSWORD:pixvouch}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+app:
+  jwt:
+    # Override via JWT_SECRET in non-local environments (minimum 32 UTF-8 bytes for HS256).
+    secret: ${JWT_SECRET:pixvouch-local-dev-jwt-secret-key-change-in-production-2026}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
