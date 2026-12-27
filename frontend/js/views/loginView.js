@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { getApiBaseUrl, setApiBaseUrl } from '../config.js';
+import { getApiBaseUrl, resetApiBaseUrl, setApiBaseUrl } from '../config.js';
 import { setSession } from '../state.js';
 import { clearFormErrors, escapeHtml, showApiError, showToast } from '../ui.js';
 
@@ -34,9 +34,11 @@ export function renderLoginView(container, _params, { navigate }) {
             <form id="api-url-form" class="form-stack" style="margin-top: 0.65rem;">
               <div class="field">
                 <label for="api-base-url">API Base URL</label>
-                <input id="api-base-url" name="apiBaseUrl" type="url" class="input" value="${escapeHtml(getApiBaseUrl())}" required>
+                <span class="field-hint">Leave blank for same-origin mode behind Nginx (auto-detected on port 80/443).</span>
+                <input id="api-base-url" name="apiBaseUrl" type="text" class="input" value="${escapeHtml(getApiBaseUrl())}" placeholder="Same-origin (/api/v1/...)">
               </div>
               <div class="form-actions">
+                <button type="button" id="reset-api-url-btn" class="btn btn-secondary btn-sm">Auto-Detect</button>
                 <button type="submit" class="btn btn-secondary btn-sm">Save API URL</button>
               </div>
             </form>
@@ -57,7 +59,15 @@ export function renderLoginView(container, _params, { navigate }) {
       e.preventDefault();
       const input = apiForm.querySelector('#api-base-url');
       const saved = setApiBaseUrl(input.value);
-      showToast(`API base URL set to ${saved}`, 'success');
+      showToast(saved ? `API base URL set to ${saved}` : 'API set to same-origin (/api/v1/...)', 'success');
+    });
+
+    const resetBtn = container.querySelector('#reset-api-url-btn');
+    resetBtn?.addEventListener('click', () => {
+      const detected = resetApiBaseUrl();
+      const input = apiForm?.querySelector('#api-base-url');
+      if (input) input.value = detected;
+      showToast(detected ? `Auto-detected API: ${detected}` : 'Auto-detected same-origin mode (/api/v1/...)', 'info');
     });
 
     if (activeTab === 'login') {

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PixVouch — System Status &amp; Architecture Portal</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --brand: #6366f1;
+      --brand-hover: #4f46e5;
+      --accent: #ff0066;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, rgba(99, 102, 241, 0.16), transparent 45%), var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--brand), var(--accent));
+      color: #fff;
+    }
+
+    .brand h1 { margin: 0; font-size: 1.25rem; }
+    .brand p { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+    nav {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.4rem 0.75rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    nav a:hover, nav a.active {
+      color: var(--text);
+      background: var(--surface-alt);
+    }
+
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 2rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      background: rgba(34, 197, 94, 0.14);
+      color: #86efac;
+      margin-bottom: 0.85rem;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .hero h2 {
+      margin: 0 0 0.5rem;
+      font-size: clamp(1.5rem, 3vw, 2.15rem);
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0 0 1.4rem;
+      color: var(--muted);
+      max-width: 68ch;
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.65rem 1.15rem;
+      border-radius: 9px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--brand-hover); }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover { border-color: #64748b; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.25rem;
+    }
+
+    .card-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .card h3 {
+      margin: 0 0 0.45rem;
+      font-size: 1.05rem;
+    }
+
+    .card p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+
+    .code-line {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #c7d2fe;
+      background: var(--surface-alt);
+      padding: 0.15rem 0.45rem;
+      border-radius: 5px;
+    }
+
+    .status-list {
+      list-style: none;
+      margin: 0.75rem 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .status-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      background: var(--surface-alt);
+      font-size: 0.88rem;
+    }
+
+    footer {
+      margin-top: 2rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">PV</div>
+        <div>
+          <h1>PixVouch Status &amp; Architecture</h1>
+          <p>Served by Apache HTTP Server (Port 8081) with <span class="code-line">mod_rewrite</span> clean URLs</p>
+        </div>
+      </div>
+      <nav aria-label="Portal sections">
+        <a href="/status" data-route="status">Status</a>
+        <a href="/architecture" data-route="architecture">Architecture</a>
+        <a href="/benchmarks" data-route="benchmarks">Benchmarks</a>
+      </nav>
+    </header>
+
+    <section class="hero" id="status">
+      <div class="pill"><span class="dot" aria-hidden="true"></span> Companion Apache Portal Active</div>
+      <h2>Deterministic Design-to-Build Visual QA Stack</h2>
+      <p>
+        PixVouch pairs a zero-build HTML5/CSS3/ES6+ frontend served by <strong>Nginx (:80)</strong>
+        with a stateless <strong>Java 21 / Spring Boot 3.4</strong> REST API (:8080), deterministic
+        pixel-diff heatmap engine, <strong>MySQL 8.4</strong> composite-indexed storage, and this
+        dedicated <strong>Apache (:8081)</strong> operations &amp; architecture portal.
+      </p>
+      <div class="actions">
+        <a id="link-main-app" class="btn btn-primary" href="/">Open PixVouch App (Nginx :80) →</a>
+        <a id="link-swagger" class="btn btn-secondary" href="/swagger-ui.html">Open Swagger UI (OpenAPI)</a>
+        <a id="link-openapi" class="btn btn-secondary" href="/v3/api-docs">Raw OpenAPI JSON</a>
+      </div>
+    </section>
+
+    <section class="grid" id="architecture" aria-label="Stack services">
+      <article class="card">
+        <div class="card-label">Edge Reverse Proxy · Port 80</div>
+        <h3>Nginx 1.27</h3>
+        <p>
+          Serves static SPA bundles with <span class="code-line">gzip on</span>, 7-day asset caching,
+          <span class="code-line">client_max_body_size 25M</span> for dual 10 MB uploads, and proxies
+          <span class="code-line">/api/*</span> &amp; <span class="code-line">/swagger-ui*</span> to Spring Boot.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-label">Companion Portal · Port 8081</div>
+        <h3>Apache HTTP Server 2.4</h3>
+        <p>
+          Dedicated VirtualHost with <span class="code-line">mod_rewrite</span> clean URLs
+          (<span class="code-line">/status</span>, <span class="code-line">/architecture</span>,
+          <span class="code-line">/benchmarks</span>), <span class="code-line">mod_headers</span>, and deflate compression.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-label">REST API &amp; QA Engine · Port 8080</div>
+        <h3>Java 21 + Spring Boot 3.4</h3>
+        <p>
+          Stateless Spring Security 6 JWT auth, deterministic <span class="code-line">BufferedImage</span>
+          pixel-diff engine, Spring Caching, and OpenPDF weekly executive reports.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-label">Relational Store · Port 3306</div>
+        <h3>MySQL 8.4 + Flyway</h3>
+        <p>
+          Schema locked via <span class="code-line">V1__init_schema.sql</span> with Hibernate
+          <span class="code-line">ddl-auto=validate</span>, slow query logging, and composite B-Tree indexes.
+        </p>
+      </article>
+    </section>
+
+    <section class="card" id="benchmarks">
+      <div class="card-label">Service Routing &amp; Indexing Highlights</div>
+      <h3>Production Endpoint &amp; Index Map</h3>
+      <ul class="status-list">
+        <li>
+          <span>Frontend SPA &amp; Same-Origin API Proxy</span>
+          <span class="code-line">http://&lt;host&gt;/ → Nginx :80 → backend:8080</span>
+        </li>
+        <li>
+          <span>Interactive OpenAPI / Swagger UI</span>
+          <span class="code-line">http://&lt;host&gt;/swagger-ui.html</span>
+        </li>
+        <li>
+          <span>Weekly Report Composite Index</span>
+          <span class="code-line">idx_reviews_weekly (project_id, status, created_at)</span>
+        </li>
+        <li>
+          <span>Open Feedback Pins Composite Index</span>
+          <span class="code-line">idx_pins_review_status (review_id, status)</span>
+        </li>
+      </ul>
+    </section>
+
+    <footer>
+      <span>PixVouch Visual QA Platform · Dual Web Server Demo (Nginx + Apache)</span>
+      <span id="current-route-note"></span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const host = window.location.hostname || 'localhost';
+      const proto = window.location.protocol === 'https:' ? 'https:' : 'http:';
+      const mainOrigin = proto + '//' + host;
+
+      document.getElementById('link-main-app').href = mainOrigin + '/';
+      document.getElementById('link-swagger').href = mainOrigin + '/swagger-ui.html';
+      document.getElementById('link-openapi').href = mainOrigin + '/v3/api-docs';
+
+      const path = window.location.pathname.replace(/^\/+|\/+$/g, '') || 'status';
+      document.querySelectorAll('nav a[data-route]').forEach((a) => {
+        a.classList.toggle('active', a.dataset.route === path);
+      });
+      document.getElementById('current-route-note').textContent = 'Clean route: /' + path;
+
+      const targetSection = document.getElementById(path);
+      if (targetSection && path !== 'status') {
+        targetSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    })();
+  </script>
+</body>
+</html>

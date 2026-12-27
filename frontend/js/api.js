@@ -47,9 +47,10 @@ async function request(path, options = {}) {
   try {
     response = await fetch(url, { method, headers: finalHeaders, body: finalBody });
   } catch {
+    const target = getApiBaseUrl() || (typeof window !== 'undefined' ? window.location.origin : 'API server');
     throw new ApiError(
       0,
-      `Cannot reach PixVouch API at ${getApiBaseUrl()}. Make sure the Spring Boot backend is running.`,
+      `Cannot reach PixVouch API at ${target}. Make sure the Spring Boot backend is running.`,
       {},
       'Network Error'
     );
