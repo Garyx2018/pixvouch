@@ -36,6 +36,7 @@ public class ReviewService {
     private final FileStorageService fileStorageService;
     private final PixelDiffService pixelDiffService;
     private final ProjectCacheService projectCacheService;
+    private final WebCaptureService webCaptureService;
 
     public ReviewService(
             ProjectRepository projectRepository,
@@ -44,7 +45,8 @@ public class ReviewService {
             ApprovalRepository approvalRepository,
             FileStorageService fileStorageService,
             PixelDiffService pixelDiffService,
-            ProjectCacheService projectCacheService
+            ProjectCacheService projectCacheService,
+            WebCaptureService webCaptureService
     ) {
         this.projectRepository = projectRepository;
         this.designReviewRepository = designReviewRepository;
@@ -53,6 +55,7 @@ public class ReviewService {
         this.fileStorageService = fileStorageService;
         this.pixelDiffService = pixelDiffService;
         this.projectCacheService = projectCacheService;
+        this.webCaptureService = webCaptureService;
     }
 
     @Transactional
@@ -82,12 +85,66 @@ public class ReviewService {
         FileStorageService.ValidatedImage validatedDesign = fileStorageService.validateImage(designImage, "designImage");
         FileStorageService.ValidatedImage validatedBuild = fileStorageService.validateImage(buildImage, "buildImage");
 
+        return persistReviewWithDiff(project, normalizedScreenName, validatedDesign, validatedBuild, colorThreshold);
+    }
+
+    @Transactional
+    public ReviewSummaryResponse createReviewFromUrl(
+            Long projectId,
+            String screenName,
+            MultipartFile designImage,
+            String targetUrl,
+            Integer viewportWidth,
+            Integer viewportHeight,
+            Integer colorThreshold,
+            UserPrincipal currentUser
+    ) {
+        if (currentUser.getRole() == Role.CLIENT) {
+            throw new AccessForbiddenException("Clients are not allowed to upload design reviews");
+        }
+
+        String normalizedScreenName = validateScreenName(screenName);
+
+        if ((viewportWidth == null) != (viewportHeight == null)) {
+            throw new BadRequestException(
+                    "Provide both viewportWidth and viewportHeight, or omit both to auto-match designImage dimensions"
+            );
+        }
+
+        Project project = projectRepository.findWithUsersById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + projectId));
+
+        ProjectAccessPolicy.assertCanManage(
+                project,
+                currentUser,
+                "Only the project owner or a manager can upload design reviews"
+        );
+
+        FileStorageService.ValidatedImage validatedDesign = fileStorageService.validateImage(designImage, "designImage");
+
+        int captureWidth = viewportWidth != null ? viewportWidth : validatedDesign.image().getWidth();
+        int captureHeight = viewportHeight != null ? viewportHeight : validatedDesign.image().getHeight();
+
+        byte[] capturedBuildBytes = webCaptureService.captureViewportScreenshot(targetUrl, captureWidth, captureHeight);
+        FileStorageService.ValidatedImage validatedBuild = fileStorageService.validateImageBytes(capturedBuildBytes, "capturedBuildImage");
+
+        return persistReviewWithDiff(project, normalizedScreenName, validatedDesign, validatedBuild, colorThreshold);
+    }
+
+    private ReviewSummaryResponse persistReviewWithDiff(
+            Project project,
+            String normalizedScreenName,
+            FileStorageService.ValidatedImage validatedDesign,
+            FileStorageService.ValidatedImage validatedBuild,
+            Integer colorThreshold
+    ) {
         PixelDiffService.PixelDiffResult diffResult = pixelDiffService.compare(
                 validatedDesign.image(),
                 validatedBuild.image(),
                 colorThreshold
         );
 
+        Long projectId = project.getId();
         int nextVersion = designReviewRepository.findMaxVersionNumber(projectId, normalizedScreenName) + 1;
 
         String designPath = null;

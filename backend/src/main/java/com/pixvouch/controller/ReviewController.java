@@ -76,6 +76,45 @@ public class ReviewController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    @PostMapping(value = "/projects/{projectId}/reviews/from-url", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('DEVELOPER', 'MANAGER')")
+    @Operation(summary = "Capture a live website URL via headless Chromium and diff against an uploaded design image", responses = {
+            @ApiResponse(responseCode = "201", description = "Live website captured and design review created"),
+            @ApiResponse(responseCode = "400", description = "Unsafe/invalid URL, invalid image, or dimension mismatch"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "503", description = "Capture disabled, busy, or target timed out")
+    })
+    public ResponseEntity<ReviewSummaryResponse> createReviewFromUrl(
+            @PathVariable Long projectId,
+            @Parameter(description = "Screen name (auto-increments version for same project + screen)")
+            @RequestParam("screenName") String screenName,
+            @Parameter(description = "Reference design image (PNG or JPEG, max 10 MB)")
+            @RequestPart("designImage") MultipartFile designImage,
+            @Parameter(description = "Public http/https website URL to capture via Playwright")
+            @RequestParam("targetUrl") String targetUrl,
+            @Parameter(description = "Optional capture viewport width in pixels (defaults to designImage width)")
+            @RequestParam(value = "viewportWidth", required = false) Integer viewportWidth,
+            @Parameter(description = "Optional capture viewport height in pixels (defaults to designImage height)")
+            @RequestParam(value = "viewportHeight", required = false) Integer viewportHeight,
+            @Parameter(description = "Optional per-channel RGB delta threshold (0-255, default 10)")
+            @RequestParam(value = "colorThreshold", required = false) Integer colorThreshold,
+            @AuthenticationPrincipal UserPrincipal currentUser
+    ) {
+        ReviewSummaryResponse created = reviewService.createReviewFromUrl(
+                projectId,
+                screenName,
+                designImage,
+                targetUrl,
+                viewportWidth,
+                viewportHeight,
+                colorThreshold,
+                currentUser
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
     @GetMapping("/projects/{projectId}/reviews")
     @Operation(summary = "List design reviews for a project ordered by newest first", responses = {
             @ApiResponse(responseCode = "200", description = "Reviews retrieved"),

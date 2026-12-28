@@ -123,6 +123,8 @@ export const api = {
   getReviewDetail: (reviewId) => request(`/api/v1/reviews/${reviewId}`),
   createReview: (projectId, formData) =>
     request(`/api/v1/projects/${projectId}/reviews`, { method: 'POST', body: formData }),
+  createReviewFromUrl: (projectId, formData) =>
+    request(`/api/v1/projects/${projectId}/reviews/from-url`, { method: 'POST', body: formData }),
 
   // Feedback Pins & Approvals
   createPin: (reviewId, payload) => request(`/api/v1/reviews/${reviewId}/pins`, { method: 'POST', body: payload }),

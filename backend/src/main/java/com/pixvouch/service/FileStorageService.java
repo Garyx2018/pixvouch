@@ -75,6 +75,13 @@ public class FileStorageService {
         if (bytes.length == 0) {
             throw new BadRequestException(fieldName + " must not be empty");
         }
+        return validateImageBytes(bytes, fieldName);
+    }
+
+    public ValidatedImage validateImageBytes(byte[] bytes, String fieldName) {
+        if (bytes == null || bytes.length == 0) {
+            throw new BadRequestException(fieldName + " must not be empty");
+        }
         if (bytes.length > MAX_FILE_SIZE_BYTES) {
             throw new BadRequestException(fieldName + " exceeds maximum allowed size of 10 MB");
         }

@@ -321,14 +321,56 @@ export async function renderProjectDetailView(container, { projectId }, { isStal
             </div>
 
             <div class="field">
+              <label id="build-source-label">Build source</label>
+              <div class="tab-bar" role="tablist" aria-labelledby="build-source-label" style="margin-bottom: 0.25rem;">
+                <button type="button" class="tab-btn" role="tab" data-build-source="upload" aria-selected="true">
+                  Upload Image
+                </button>
+                <button type="button" class="tab-btn" role="tab" data-build-source="url" aria-selected="false">
+                  Capture Live URL
+                </button>
+              </div>
+            </div>
+
+            <div id="build-source-upload-panel" class="field">
               <label for="rev-build-img">Implemented build screenshot (same dimensions)</label>
               <input id="rev-build-img" name="buildImage" type="file" class="input" accept="image/png,image/jpeg" required>
+            </div>
+
+            <div id="build-source-url-panel" class="form-stack" hidden>
+              <div class="field">
+                <label for="rev-target-url">Target Website URL</label>
+                <span class="field-hint">Public http/https URL. Viewport automatically matches your uploaded Design PNG dimensions for 1:1 pixel diffing.</span>
+                <input
+                  id="rev-target-url"
+                  name="targetUrl"
+                  type="url"
+                  class="input"
+                  placeholder="https://staging.example.com/landing"
+                  disabled
+                >
+              </div>
+
+              <div class="field">
+                <label for="rev-viewport-preset">Viewport size preset (optional)</label>
+                <select id="rev-viewport-preset" name="viewportPreset" class="select" disabled>
+                  <option value="">Auto-match Design Size (Recommended)</option>
+                  <option value="1280x720">1280×720 (Desktop HD)</option>
+                  <option value="1440x900">1440×900 (Laptop)</option>
+                  <option value="390x844">390×844 (Mobile)</option>
+                </select>
+              </div>
             </div>
 
             <div class="field">
               <label for="rev-threshold">RGB color delta threshold (0–255)</label>
               <span class="field-hint">Default is 10 per RGB channel to ignore sub-pixel anti-aliasing.</span>
               <input id="rev-threshold" name="colorThreshold" type="number" class="input" min="0" max="255" value="10">
+            </div>
+
+            <div id="capture-loading-banner" class="capture-status-banner" role="status" hidden>
+              <span class="spinner" aria-hidden="true"></span>
+              <span>Capturing live website &amp; computing pixel diff…</span>
             </div>
 
             <div class="form-actions">
@@ -348,9 +390,50 @@ export async function renderProjectDetailView(container, { projectId }, { isStal
 
     const form = dialog.querySelector('#upload-review-form');
     const screenInput = form.querySelector('#rev-screen-name');
+    const uploadPanel = form.querySelector('#build-source-upload-panel');
+    const urlPanel = form.querySelector('#build-source-url-panel');
+    const buildFileInput = form.querySelector('#rev-build-img');
+    const targetUrlInput = form.querySelector('#rev-target-url');
+    const viewportPresetSelect = form.querySelector('#rev-viewport-preset');
+    const loadingBanner = form.querySelector('#capture-loading-banner');
+    const submitBtn = form.querySelector('[data-submit-btn]');
+    const sourceTabs = Array.from(form.querySelectorAll('[data-build-source]'));
+
+    let buildSource = 'upload';
+
+    function setBuildSource(mode) {
+      buildSource = mode;
+      const isUrl = mode === 'url';
+
+      sourceTabs.forEach((tab) => {
+        tab.setAttribute('aria-selected', String(tab.dataset.buildSource === mode));
+      });
+
+      uploadPanel.hidden = isUrl;
+      buildFileInput.disabled = isUrl;
+      buildFileInput.required = !isUrl;
+
+      urlPanel.hidden = !isUrl;
+      targetUrlInput.disabled = !isUrl;
+      targetUrlInput.required = isUrl;
+      viewportPresetSelect.disabled = !isUrl;
+
+      submitBtn.textContent = isUrl ? 'Capture URL & Run Pixel-Diff' : 'Run Pixel-Diff & Upload';
+      clearFormErrors(form);
+    }
+
+    sourceTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        if (!submitBtn.disabled) {
+          setBuildSource(tab.dataset.buildSource);
+        }
+      });
+    });
 
     function openModal(prefillScreen = '') {
       form.reset();
+      setBuildSource('upload');
+      loadingBanner.hidden = true;
       clearFormErrors(form);
       if (prefillScreen) {
         screenInput.value = prefillScreen;
@@ -374,17 +457,46 @@ export async function renderProjectDetailView(container, { projectId }, { isStal
       clearFormErrors(form);
       if (!form.reportValidity()) return;
 
-      const submitBtn = form.querySelector('[data-submit-btn]');
+      const isUrlMode = buildSource === 'url';
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Running Pixel-Diff…';
+      sourceTabs.forEach((tab) => { tab.disabled = true; });
+      if (isUrlMode) {
+        submitBtn.textContent = 'Capturing live website & computing pixel diff…';
+        loadingBanner.hidden = false;
+      } else {
+        submitBtn.textContent = 'Running Pixel-Diff…';
+      }
 
       try {
-        const fd = new FormData(form);
-        const created = await api.createReview(projectId, fd);
+        let created;
+        if (isUrlMode) {
+          const payload = new FormData();
+          payload.append('screenName', screenInput.value.trim());
+          payload.append('designImage', form.querySelector('#rev-design-img').files[0]);
+          payload.append('targetUrl', targetUrlInput.value.trim());
+
+          const preset = viewportPresetSelect.value;
+          if (preset && preset.includes('x')) {
+            const [w, h] = preset.split('x');
+            payload.append('viewportWidth', w);
+            payload.append('viewportHeight', h);
+          }
+
+          const thresholdVal = form.querySelector('#rev-threshold').value.trim();
+          if (thresholdVal !== '') {
+            payload.append('colorThreshold', thresholdVal);
+          }
+
+          created = await api.createReviewFromUrl(projectId, payload);
+        } else {
+          const fd = new FormData(form);
+          created = await api.createReview(projectId, fd);
+        }
+
         reviews = [created, ...reviews];
         dialog.close();
         showToast(
-          `Uploaded ${created.screenName} v${created.versionNumber} — ${Number(created.matchScore).toFixed(2)}% match`,
+          `${isUrlMode ? 'Captured' : 'Uploaded'} ${created.screenName} v${created.versionNumber} — ${Number(created.matchScore).toFixed(2)}% match`,
           'success'
         );
         render();
@@ -392,7 +504,11 @@ export async function renderProjectDetailView(container, { projectId }, { isStal
         showApiError(err, form);
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Run Pixel-Diff & Upload';
+        sourceTabs.forEach((tab) => { tab.disabled = false; });
+        loadingBanner.hidden = true;
+        submitBtn.textContent = buildSource === 'url'
+          ? 'Capture URL & Run Pixel-Diff'
+          : 'Run Pixel-Diff & Upload';
       }
     });
   }

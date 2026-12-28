@@ -66,6 +66,9 @@ class ReviewServiceTest {
     @Mock
     private ProjectCacheService projectCacheService;
 
+    @Mock
+    private WebCaptureService webCaptureService;
+
     @InjectMocks
     private ReviewService reviewService;
 
@@ -266,6 +269,68 @@ class ReviewServiceTest {
         assertThatThrownBy(() -> reviewService.loadReviewImage(100L, "thumbnail", managerPrincipal))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("design, build, diff");
+    }
+
+    @Test
+    void createReviewFromUrl_autoMatchesDesignDimensions_incrementsVersionAndEvictsCache() {
+        MockMultipartFile designFile = new MockMultipartFile("designImage", "design.png", "image/png", new byte[]{1});
+        BufferedImage designImg = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage buildImg = new BufferedImage(1280, 720, BufferedImage.TYPE_INT_ARGB);
+        byte[] capturedPng = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47};
+        FileStorageService.ValidatedImage validatedDesign = new FileStorageService.ValidatedImage(new byte[]{1}, designImg, ".png");
+        FileStorageService.ValidatedImage validatedBuild = new FileStorageService.ValidatedImage(capturedPng, buildImg, ".png");
+
+        when(projectRepository.findWithUsersById(10L)).thenReturn(Optional.of(project));
+        when(fileStorageService.validateImage(designFile, "designImage")).thenReturn(validatedDesign);
+        when(webCaptureService.captureViewportScreenshot("https://example.com", 1280, 720)).thenReturn(capturedPng);
+        when(fileStorageService.validateImageBytes(capturedPng, "capturedBuildImage")).thenReturn(validatedBuild);
+        when(pixelDiffService.compare(designImg, buildImg, 10)).thenReturn(
+                new PixelDiffService.PixelDiffResult(new BigDecimal("96.42"), 921600L, 33000L, new byte[]{7, 8})
+        );
+        when(designReviewRepository.findMaxVersionNumber(10L, "Live Landing")).thenReturn(1);
+        when(fileStorageService.storeValidatedImage(validatedDesign)).thenReturn("design-url.png");
+        when(fileStorageService.storeValidatedImage(validatedBuild)).thenReturn("build-url.png");
+        when(fileStorageService.storeDiffPng(any())).thenReturn("diff-url.png");
+        when(designReviewRepository.save(any(DesignReview.class))).thenAnswer(invocation -> {
+            DesignReview saved = invocation.getArgument(0);
+            saved.setId(205L);
+            saved.setCreatedAt(Instant.now());
+            return saved;
+        });
+
+        ReviewSummaryResponse response = reviewService.createReviewFromUrl(
+                10L, "Live Landing", designFile, "https://example.com", null, null, 10, ownerDevPrincipal
+        );
+
+        assertThat(response.id()).isEqualTo(205L);
+        assertThat(response.versionNumber()).isEqualTo(2);
+        assertThat(response.matchScore()).isEqualByComparingTo("96.42");
+        verify(webCaptureService).captureViewportScreenshot("https://example.com", 1280, 720);
+        verify(projectCacheService).evictProjectReviews(10L);
+    }
+
+    @Test
+    void createReviewFromUrl_explicitViewportAndValidationAndRbacChecks() {
+        MockMultipartFile designFile = new MockMultipartFile("designImage", "design.png", "image/png", new byte[]{1});
+
+        // Client cannot capture reviews
+        assertThatThrownBy(() -> reviewService.createReviewFromUrl(
+                10L, "Mobile", designFile, "https://example.com", 390, 844, null, assignedClientPrincipal
+        )).isInstanceOf(AccessForbiddenException.class);
+
+        // Only one viewport dimension supplied -> 400
+        assertThatThrownBy(() -> reviewService.createReviewFromUrl(
+                10L, "Mobile", designFile, "https://example.com", 390, null, null, ownerDevPrincipal
+        )).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("viewportWidth and viewportHeight");
+
+        // Non-owning developer cannot capture reviews
+        when(projectRepository.findWithUsersById(10L)).thenReturn(Optional.of(project));
+        assertThatThrownBy(() -> reviewService.createReviewFromUrl(
+                10L, "Mobile", designFile, "https://example.com", 390, 844, null, otherDevPrincipal
+        )).isInstanceOf(AccessForbiddenException.class);
+
+        verify(webCaptureService, never()).captureViewportScreenshot(any(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt());
     }
 
     private User buildUser(Long id, String name, String email, Role role) {
