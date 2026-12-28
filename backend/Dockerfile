@@ -19,8 +19,8 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY --from=builder /build/playwright-deps /tmp/playwright-deps
 
 # Install curl for healthcheck and Playwright Chromium + OS shared libraries into /ms-playwright
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+RUN export DEBIAN_FRONTEND=noninteractive && apt-get update \
+    && apt-get install -y --no-install-recommends curl libatomic1 \
     && mkdir -p /ms-playwright \
     && java -cp "/tmp/playwright-deps/*" com.microsoft.playwright.CLI install --with-deps chromium \
     && rm -rf /tmp/playwright-deps /var/lib/apt/lists/* \
